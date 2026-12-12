@@ -71,7 +71,8 @@ final class attempts {
                     }
                 }
                 // GET/cron must not race the browser's final POST at the deadline.
-                if ($finish || $closed || ($expired && $post !== null)) {
+                // A background save may arrive at zero while the browser queues its final snapshot.
+                if ($finish || $closed || ($expired && $post !== null && !$autosave)) {
                     $usage->finish_all_questions();
                     $attempt->timefinish = time();
                     $attempt->grade = 100 * $usage->get_total_mark() / count($usage->get_slots());

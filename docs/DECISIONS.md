@@ -1,6 +1,6 @@
 # Decisions
 
-- D027: Deployment uses the chosen PHP CLI as WEB_USER to derive an effective
+- D028: Deployment uses the chosen PHP CLI as WEB_USER to derive an effective
   max_input_vars of max(5000, configured value). Pass that value explicitly with
   -d to deployment PHP commands, log binary/version and loaded/scanned INI files,
   and verify it before source synchronisation, maintenance or file replacement.
@@ -8,6 +8,14 @@
   limits and existing maintenance failure protection. Recovery instructions
   chain upgrade, cache purge and maintenance disable with the same CLI override;
   never disable maintenance automatically after an unsuccessful upgrade.
+
+- D027: Allow 1–500 expanded slots per custom Practicum. Keep the ready-made
+  IPv4 topic at 1–50 pairs and ordinary quiz batches at their own limit.
+  Save select-all intent alongside concrete types. For older settings infer it
+  only for the full ordered catalog without groups. The browser previews counts
+  and the server enforces the total using the original row indexes.
+  During D025's transport allowance an autosave can persist responses but cannot
+  finish the attempt ahead of the final POST. At the cutoff only saved work counts.
 
 - D026: Teacher results combine the enrolled learner roster with existing attempt
   history. Use Moodle enrolment/capability APIs (mod/practicum:attempt, excluding

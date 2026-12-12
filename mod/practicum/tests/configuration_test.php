@@ -197,11 +197,47 @@ final class configuration_test extends \advanced_testcase {
         $this->assertCount(count(local\registry::labels()), local\blueprint::plan($blocks));
     }
 
+    public function test_every_type_can_repeat_up_to_the_expanded_limit(): void {
+        $types = array_keys(local\registry::labels());
+        $max = intdiv(500, count($types));
+        $form = (object)['selectionmode' => 'each', 'selectalltypes' => 1, 'sharedprefix' => [24]];
+        foreach ([1, 2, 3, 4, 6, $max] as $count) {
+            $form->sharedcount = $count;
+            $plan = local\blueprint::plan(json_decode(local\blueprint::from_form($form), true));
+            $counts = array_count_values(array_column($plan, 'type'));
+            $this->assertCount(count($types), $counts);
+            foreach ($types as $type) {
+                $this->assertSame($count, $counts[$type]);
+            }
+        }
+        $form->sharedcount = $max + 1;
+        $this->expectException(local\settings_error::class);
+        local\blueprint::from_form($form);
+    }
+
+    public function test_total_limit_and_original_row_after_deletion(): void {
+        $form = (object)['blocktype' => ['linux_move', [], 'ipv4_network'],
+            'blockcount' => [499, 0, 1], 'blockprefix' => [2 => [24]]];
+        $this->assertCount(500, local\blueprint::plan(json_decode(local\blueprint::from_form($form), true)));
+        foreach ([[2, [24], 'blockcount[2]', 'toomanyquestions'], [1, [], 'blockprefix[2]', 'invalidprefixes']]
+                as [$count, $prefixes, $field, $key]) {
+            $form->blockcount[2] = $count;
+            $form->blockprefix[2] = $prefixes;
+            try {
+                local\blueprint::from_form($form);
+                $this->fail('Expected a field-specific error');
+            } catch (local\settings_error $error) {
+                $this->assertSame($field, $error->field);
+                $this->assertSame($key, $error->key);
+            }
+        }
+    }
+
     public function test_equal_selection_enforces_total_limit(): void {
         $this->expectException(\invalid_parameter_exception::class);
         local\blueprint::from_form((object)[
             'selectionmode' => 'each', 'selectedtypes' => ['ipv4_network', 'linux_move'],
-            'sharedcount' => 51, 'sharedprefix' => [24], 'sharedpathmode' => 'relative',
+            'sharedcount' => 251, 'sharedprefix' => [24], 'sharedpathmode' => 'relative',
         ]);
     }
 
@@ -330,7 +366,7 @@ final class configuration_test extends \advanced_testcase {
     public function test_categories_enforce_expanded_total_limit(): void {
         $this->expectException(\invalid_parameter_exception::class);
         local\blueprint::from_form((object)[
-            'selectionmode' => 'each', 'selectedgroups' => ['files' => 1], 'sharedcount' => 11,
+            'selectionmode' => 'each', 'selectedgroups' => ['files' => 1], 'sharedcount' => 51,
         ]);
     }
 
@@ -420,7 +456,7 @@ final class configuration_test extends \advanced_testcase {
             'selectionmode' => 'once', 'selectalltypes' => 1, 'sharedprefix' => [24],
         ]), true)[0];
         $this->expectException(\invalid_parameter_exception::class);
-        local\blueprint::validate([$block, $block]);
+        local\blueprint::validate(array_fill(0, intdiv(500, count($block['types'])) + 1, $block));
     }
 
     public function test_category_labels_display_current_type_counts(): void {
@@ -473,7 +509,7 @@ final class configuration_test extends \advanced_testcase {
     public function test_multiselect_blocks_enforce_expanded_total_limit(): void {
         $this->expectException(\invalid_parameter_exception::class);
         local\blueprint::from_form((object)[
-            'blocktype' => [['linux_move', 'linux_touch']], 'blockcount' => [51],
+            'blocktype' => [['linux_move', 'linux_touch']], 'blockcount' => [251],
         ]);
     }
 

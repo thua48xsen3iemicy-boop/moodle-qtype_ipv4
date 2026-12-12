@@ -299,6 +299,10 @@ final class lifecycle_test extends \advanced_testcase {
         local\attempts::process($attempt->id, $post, false, true);
         local\attempts::process($attempt->id, $post, false, true);
         $DB->set_field('practicum_attempts', 'deadline', time() - 1, ['id' => $attempt->id]);
+        // A stale background save must leave the final snapshot a chance to replace it.
+        $partial = $post;
+        $partial[$qa->get_qt_field_name('answer')] = '';
+        $this->assertEquals(0, local\attempts::process($attempt->id, $partial, false, true)->timefinish);
         // A concurrent page load or cron tick must leave time for the final form to arrive.
         $this->assertEquals(0, local\attempts::process($attempt->id)->timefinish);
         $finished = local\attempts::process($attempt->id, $post);
