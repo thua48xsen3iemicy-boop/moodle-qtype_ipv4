@@ -92,6 +92,13 @@ namespace {
         check(question_engine::$usage->finishes === 0);
         check(attempts::process(1, ['correct'], true)->grade > 0);
     }
+    // A background request arriving at zero must not preempt the final browser snapshot.
+    reset_policy(1000);
+    check(attempts::process(1, ['correct', '', ''], false, true)->timefinish === 0);
+    check($GLOBALS['grades'] === 0);
+    $GLOBALS['clock'] = 1001;
+    check(attempts::process(1, ['correct', 'correct', 'correct'], true)->grade == 100);
+    check($GLOBALS['grades'] === 1);
     // Autosaved partial work survives cron, late POSTs and repeated finishing.
     reset_policy(999);
     attempts::process(1, ['correct', '', 'wrong'], false, true);

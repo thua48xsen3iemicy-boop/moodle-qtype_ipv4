@@ -1,5 +1,27 @@
 # Handoff: Practicum foundation
 
+## Practicum 0.12.0 (2026121200) – 2026-12-12
+
+- Raised the custom total to 500, added a live counter, restored select-all on
+  edit and attached validation messages to the affected fields. Fixed stale
+  autosaves closing timed attempts during the final transport window. See D027.
+  No migration or changes to existing plans, deadlines or grading rules.
+- Tested on Moodle 5.3.2+ Build 20261208, PHP 8.4.28, PostgreSQL 17.12,
+  PHPUnit 11.5.56. From the local Moodle root, ran
+  `php vendor/bin/phpunit --testsuite mod_practicum_testsuite,qtype_ipv4_testsuite,qtype_linuxcmd_testsuite`
+  with max_input_vars=5000 and memory_limit=768M. All 124 tests passed
+  (95,122 assertions). `php tools/check-linuxcmd.php` passed 75,960 checks,
+  `php tools/check-practicum-lifecycle.php` passed 51, and
+  `python tools/check-practicum-timer.py` passed all eight Chromium scenarios.
+  PHP lint, JS syntax and `python -m unittest discover -s tools/tests` passed.
+- Local Chromium against Moodle (`cd work && python browser.py` and
+  `python edit.py.test`) verified 68 types times 1–4 and 6–8, rejection of
+  544, saving/reopening 136, category overlap, random, once, advanced and
+  topic counts. Local CLI probe `php work/load.php` created, reloaded and
+  graded 500 mixed questions at 100/100 in under one second. These temporary
+  fixtures use a local site. Concurrent load and browser performance at 500
+  remain unmeasured. Check those on staging before large classes. No deployment.
+
 ## Practicum 0.11.1: PR integration with timed training (2026-11-13)
 
 - Published PR #21: https://github.com/thua48xsen3iemicy-boop/moodle-qtype_ipv4/pull/21

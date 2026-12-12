@@ -6,8 +6,8 @@
  */
 defined('MOODLE_INTERNAL') || die();
 $plugin->component = 'mod_practicum';
-$plugin->version = 2026111302;
+$plugin->version = 2026121200;
 $plugin->requires = 2026100500;
 $plugin->maturity = MATURITY_ALPHA;
-$plugin->release = '0.11.1';
+$plugin->release = '0.12.0';
 $plugin->dependencies = ['qtype_ipv4' => 2026111001, 'qtype_linuxcmd' => 2026111003];

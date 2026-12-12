@@ -24,7 +24,16 @@ $string['tasktype'] = 'Task type';
 $string['count'] = 'Number (0 removes block)';
 $string['prefixes'] = 'Allowed prefixes';
 $string['addblock'] = 'Add block';
-$string['invalidblocks'] = 'Choose valid blocks, 1–100 questions in total.';
+$string['questiontotal'] = 'Total questions';
+$string['maxpertype'] = 'Maximum per type';
+$string['invalidcount'] = 'Enter a question count from 1 to 500.';
+$string['toomanyquestions'] = 'This makes {$a->total} questions. The limit is {$a->limit}. Reduce the count or select fewer types.';
+$string['missingtypes'] = 'Select at least one available task type.';
+$string['invalidprefixes'] = 'For IPv4, select at least one prefix from /1 to /30.';
+$string['emptyblocks'] = 'Keep at least one block with a positive count.';
+$string['invalidtopiccount'] = 'Enter 1 to 50 questions of each kind.';
+$string['invalidattempts'] = 'The attempt count cannot be negative.';
+$string['invalidblocks'] = 'Choose valid blocks, 1–500 questions in total.';
 $string['ipv4network'] = 'IPv4: determine the network address';
 $string['ipv4explanation'] = 'Keep the network octets and set the host octets to zero.';
 $string['start'] = 'Start or continue';
@@ -80,11 +89,11 @@ $string['sharedcount'] = 'Question count';
 $string['fileoperations'] = 'File and path operations';
 $string['selectedgroups'] = 'Question categories';
 $string['selectedgroups_help'] = 'Select a category to include all its question types. You can combine categories and individual types below; duplicates count once. Category membership is refreshed when settings are saved; existing attempts stay unchanged.';
-$string['selectionhint'] = 'Select whole categories and/or individual types. Same count: this many questions per type, including types within categories. Random: this many questions in total, choosing each type independently; types may repeat. Prefixes apply to IPv4; path styles are automatic. Maximum 100 questions in total.';
+$string['selectionhint'] = 'Select whole categories and/or individual types. Same count: this many questions per type, including types within categories. Random: this many questions in total, choosing each type independently; types may repeat. Prefixes apply to IPv4; path styles are automatic. Maximum 500 questions in total.';
 
 $string['selectiononce'] = 'One question per type (no repeats)';
 $string['categorywithcount'] = '{$a->name} — types: {$a->count}';
-$string['selectiononcehint'] = 'Select categories and/or individual types: each selected type appears exactly once. The question count is automatic. Category counts show the number of types. Addresses and masks are generated randomly using the allowed prefixes. Maximum 100 questions in total.';
+$string['selectiononcehint'] = 'Select categories and/or individual types: each selected type appears exactly once. The question count is automatic. Category counts show the number of types. Addresses and masks are generated randomly using the allowed prefixes. Maximum 500 questions in total.';
 
 // Ready-made learning topics.
 $string['learningtopic'] = 'Activity content';
@@ -118,7 +127,7 @@ HTML;
 $string['blockcount'] = 'Questions per type (0 — remove block)';
 $string['blockprefix'] = 'Block prefixes';
 $string['blockprefix_help'] = 'Prefixes apply to selected IPv4 exercises in this block. File and path operations ignore them. Both families can be combined in one block.';
-$string['selectionadvancedhint'] = 'Select multiple types in each task selector. The count applies to each selected type: for example, 3 types with 5 questions each produce 15 questions. Add another block for different counts or prefixes. Maximum 100 questions in total.';
+$string['selectionadvancedhint'] = 'Select multiple types in each task selector. The count applies to each selected type: for example, 3 types with 5 questions each produce 15 questions. Add another block for different counts or prefixes. Maximum 500 questions in total.';
 
 $string['permissions'] = 'Linux permissions';
 $string['permissiontask'] = 'Linux permissions: {$a}';

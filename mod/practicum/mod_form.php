@@ -8,6 +8,7 @@ defined('MOODLE_INTERNAL') || die();
 require_once($CFG->dirroot . '/course/moodleform_mod.php');
 class mod_practicum_mod_form extends moodleform_mod {
     public function definition() {
+        global $PAGE;
         $m = $this->_form;
         $m->addElement('text', 'name', get_string('name'), ['size' => 60]);
         $m->setType('name', PARAM_TEXT);
@@ -89,7 +90,7 @@ class mod_practicum_mod_form extends moodleform_mod {
             $m->addHelpButton('blockprefix[' . $i . ']', 'blockprefix', 'practicum');
         }
         $m->hideIf('addblock', 'selectionmode', 'neq', 'advanced');
-        foreach (['selectionmode', 'selectionhint', 'oncehint', 'selectalltypes', 'selectedgroups',
+        foreach (['selectionmode', 'selectionhint', 'oncehint', 'advancedhint', 'selectalltypes', 'selectedgroups',
                 'selectedtypes', 'sharedcount', 'sharedprefix', 'addblock'] as $field) {
             $m->hideIf($field, 'learningtopic', 'neq', '');
         }
@@ -98,6 +99,14 @@ class mod_practicum_mod_form extends moodleform_mod {
                 $m->hideIf($field . '[' . $i . ']', 'learningtopic', 'neq', '');
             }
         }
+        $m->addElement('static', 'questiontotal', '', html_writer::tag('output', '', [
+            'id' => 'practicum-total', 'aria-live' => 'polite',
+        ]));
+        $PAGE->requires->js('/mod/practicum/settings.js');
+        $PAGE->requires->js_init_call('M.mod_practicum.initSettings', [
+            \mod_practicum\local\registry::groups(), \mod_practicum\local\blueprint::MAX_QUESTIONS,
+            get_string('questiontotal', 'practicum'), get_string('maxpertype', 'practicum'),
+        ]);
         $this->standard_coursemodule_elements();
         $this->add_action_buttons();
     }
@@ -114,6 +123,9 @@ class mod_practicum_mod_form extends moodleform_mod {
             foreach (json_decode($defaults['blocks'], true) as $i => $block) {
                 if (isset($block['selection']) && ($block['layout'] ?? '') !== 'block') {
                     $defaults['selectionmode'] = $block['selection'];
+                    // Older select-all saves only contain the complete, ordered catalog.
+                    $defaults['selectalltypes'] = $block['selectalltypes'] ??
+                        (empty($block['groups']) && $block['types'] === array_keys(\mod_practicum\local\registry::labels()));
                     $defaults['selectedtypes'] = $block['individualtypes'] ?? $block['types'];
                     $defaults['selectedgroups'] = array_fill_keys($block['groups'] ?? [], 1);
                     $defaults['sharedcount'] = $block['count'];
@@ -129,8 +141,11 @@ class mod_practicum_mod_form extends moodleform_mod {
     }
     public function validation($data, $files) {
         $errors = parent::validation($data, $files);
-        try { \mod_practicum\local\blueprint::from_form((object)$data); }
-        catch (\Throwable $e) {
+        try {
+            \mod_practicum\local\blueprint::from_form((object)$data);
+        } catch (\mod_practicum\local\settings_error $e) {
+            $errors[$e->field] = get_string($e->key, 'practicum', $e->details);
+        } catch (\invalid_parameter_exception $e) {
             $field = match ($data['selectionmode'] ?? 'advanced') {
                 'advanced' => 'blockcount[0]',
                 'once' => 'selectionmode',
@@ -141,7 +156,7 @@ class mod_practicum_mod_form extends moodleform_mod {
             }
             $errors[$field] = get_string('invalidblocks', 'practicum');
         }
-        if ($data['maxattempts'] < 0) { $errors['maxattempts'] = get_string('invalidblocks', 'practicum'); }
+        if ($data['maxattempts'] < 0) { $errors['maxattempts'] = get_string('invalidattempts', 'practicum'); }
         return $errors;
     }
 }

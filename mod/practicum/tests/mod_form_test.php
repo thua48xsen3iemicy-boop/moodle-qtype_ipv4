@@ -27,6 +27,24 @@ final class mod_form_test extends \basic_testcase {
         $this->assertCount(1, local\blueprint::plan($custom));
     }
 
+    public function test_select_all_roundtrip(): void {
+        $form = (new \ReflectionClass(\mod_practicum_mod_form::class))->newInstanceWithoutConstructor();
+        foreach (['each', 'once', 'random'] as $mode) {
+            $saved = local\blueprint::from_form((object)[
+                'selectionmode' => $mode, 'selectalltypes' => 1, 'sharedcount' => 2, 'sharedprefix' => [24],
+            ]);
+            $defaults = ['blocks' => $saved];
+            $form->data_preprocessing($defaults);
+            $this->assertTrue($defaults['selectalltypes']);
+            $legacy = json_decode($saved, true);
+            unset($legacy[0]['selectalltypes']);
+            $olddefaults = ['blocks' => json_encode($legacy)];
+            $form->data_preprocessing($olddefaults);
+            $this->assertTrue($olddefaults['selectalltypes']);
+            $this->assertSame($saved, local\blueprint::from_form((object)$defaults));
+        }
+    }
+
     public function test_category_checkboxes_and_extra_types_survive_editing(): void {
         $saved = local\blueprint::from_form((object)[
             'selectionmode' => 'each', 'selectedgroups' => ['files' => 1, 'routing' => 1],
