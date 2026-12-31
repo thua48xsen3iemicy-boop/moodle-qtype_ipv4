@@ -187,3 +187,11 @@
   govern several consecutive symbolic actions, evaluated left to right until
   the comma. Unmarked snapshots preserve one action per clause. No new
   permission classes, shell support, or template settings.
+
+- D032. Use Moodle's native multiple autocomplete for shared IPv4 masks
+  and each custom block. Display the prefix and dotted mask together,
+  keeping integer prefixes in saved settings. Apply /8, /16, /24 and
+  the initial block count only to new fields. Moodle QuickForm merges
+  array defaults by index and prioritises literal repeated field defaults
+  over nested saved values. Keep the independent draw per question, the
+  existing attempt plan and all previous attempts unchanged.

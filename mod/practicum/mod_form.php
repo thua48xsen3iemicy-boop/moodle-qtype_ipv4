@@ -33,7 +33,7 @@ class mod_practicum_mod_form extends moodleform_mod {
         $m->addElement('header', 'blocksheading', get_string('blocks', 'practicum'));
         $prefixes = [];
         foreach (\qtype_ipv4\network::PREFIXES as $prefix) {
-            $prefixes[$prefix] = '/' . $prefix;
+            $prefixes[$prefix] = '/' . $prefix . ' — ' . \qtype_ipv4\network::mask($prefix);
         }
         $m->addElement('select', 'selectionmode', get_string('selectionmode', 'practicum'), [
             'once' => get_string('selectiononce', 'practicum'),
@@ -63,11 +63,11 @@ class mod_practicum_mod_form extends moodleform_mod {
         $m->setType('sharedcount', PARAM_INT);
         $m->setDefault('sharedcount', 6);
         $m->hideIf('sharedcount', 'selectionmode', 'eq', 'once');
-        $sharedprefix = $m->addElement('select', 'sharedprefix', get_string('prefixes', 'practicum'), $prefixes);
-        $sharedprefix->setMultiple(true);
-        $m->setDefault('sharedprefix', [8, 16, 24]);
-        $prefixselect = $m->createElement('select', 'blockprefix', get_string('prefixes', 'practicum'), $prefixes);
-        $prefixselect->setMultiple(true);
+        $maskoptions = ['multiple' => true, 'placeholder' => get_string('findmask', 'practicum')];
+        $m->addElement('autocomplete', 'sharedprefix', get_string('prefixes', 'practicum'), $prefixes, $maskoptions);
+        $m->addHelpButton('sharedprefix', 'prefixes', 'practicum');
+        $prefixselect = $m->createElement('autocomplete', 'blockprefix', get_string('prefixes', 'practicum'),
+            $prefixes, $maskoptions);
         foreach (['selectionhint', 'selectalltypes', 'selectedgroups', 'selectedtypes', 'sharedcount', 'sharedprefix'] as $field) {
             $m->hideIf($field, 'selectionmode', 'eq', 'advanced');
         }
@@ -78,15 +78,25 @@ class mod_practicum_mod_form extends moodleform_mod {
             $prefixselect,
         ];
         $blocks = empty($this->current->blocks) ? [] : json_decode($this->current->blocks, true);
-        $repeats = $this->repeat_elements($elements, max(1, count($blocks)),
-            ['blockcount' => ['type' => PARAM_INT, 'default' => 15],
-             'blockprefix' => ['default' => [8, 16, 24]]], 'blockrepeats', 'addblock', 1,
+        // QuickForm merges array defaults by index and prefers literal blockprefix[i] defaults
+        // over nested values from set_data(). Only initialise fields without a saved selection.
+        $shared = isset($blocks[0]['selection']) && ($blocks[0]['layout'] ?? '') !== 'block';
+        $rows = $shared || \mod_practicum\local\learning_topic::from_blocks($blocks) !== '' ? [] : $blocks;
+        if (!$shared) {
+            $m->setDefault('sharedprefix', [8, 16, 24]);
+        }
+        $repeats = $this->repeat_elements($elements, max(1, count($rows)),
+            ['blockcount' => ['type' => PARAM_INT]], 'blockrepeats', 'addblock', 1,
             get_string('addblock', 'practicum'), true);
         for ($i = 0; $i < $repeats; $i++) {
+            if (!isset($rows[$i])) {
+                $m->setDefault("blockcount[$i]", 15);
+                $m->setDefault("blockprefix[$i]", [8, 16, 24]);
+            }
             foreach (['blocktype', 'blockcount', 'blockprefix'] as $field) {
                 $m->hideIf($field . '[' . $i . ']', 'selectionmode', 'neq', 'advanced');
             }
-            $m->addHelpButton('blockprefix[' . $i . ']', 'blockprefix', 'practicum');
+            $m->addHelpButton('blockprefix[' . $i . ']', 'prefixes', 'practicum');
         }
         $m->hideIf('addblock', 'selectionmode', 'neq', 'advanced');
         foreach (['selectionmode', 'selectionhint', 'oncehint', 'selectalltypes', 'selectedgroups',

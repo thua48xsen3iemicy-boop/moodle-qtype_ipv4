@@ -17,6 +17,26 @@ final class lifecycle_test extends \advanced_testcase {
         $u=$g->create_user();$g->enrol_user($u->id,$course->id,'student');$this->setUser($u);
         return [$p,$u,\context_module::instance($p->cmid)];
     }
+    public function test_same_task_in_two_blocks_uses_each_blocks_prefixes(): void {
+        [$activity, $user, $context] = $this->setup_activity();
+        $activity->blocks = local\blueprint::from_form((object)[
+            'selectionmode' => 'advanced', 'blocktype' => [['ipv4_network'], ['ipv4_network']],
+            'blockprefix' => [[12, 25], [29, 30]], 'blockcount' => [3, 5],
+        ]);
+        $attempt = local\attempts::start($activity, $context, $user->id);
+        $usage = \question_engine::load_questions_usage_by_activity($attempt->usageid);
+        $plan = json_decode($attempt->plan, true);
+        $counts = ['12,25' => 0, '29,30' => 0];
+        foreach ($usage->get_slots() as $slot) {
+            $question = $usage->get_question($slot);
+            $allowed = $plan[$slot - 1]['settings']['prefixes'];
+            $this->assertSame(implode(',', $allowed), $question->prefixes);
+            $this->assertContains($question->prefix, $allowed);
+            $counts[$question->prefixes]++;
+        }
+        $this->assertSame(['12,25' => 3, '29,30' => 5], $counts);
+    }
+
     public function test_learning_topic_question_engine_grading_and_saved_theory(): void {
         global $DB;
         foreach (['training', 'exam'] as $mode) {

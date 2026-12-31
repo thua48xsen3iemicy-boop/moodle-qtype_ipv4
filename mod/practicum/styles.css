@@ -2,3 +2,8 @@
 .path-mod-practicum .que {
     scroll-margin-top: 6rem;
 }
+
+/* Keep task and mask suggestions clickable above Boost's sticky save bar. */
+.path-mod-practicum #id_blocksheading .form-autocomplete-suggestions {
+    z-index: 4;
+}

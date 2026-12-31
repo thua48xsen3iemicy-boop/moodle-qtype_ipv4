@@ -736,3 +736,39 @@ Do not overwrite other agents' notes; append decision/result with context and te
 - A separate integration copy with main 7afa272 passed the same three-suite
   command after upgrading the test database, 133 tests / 95,488 assertions.
   All three release ZIPs passed unzip -tq. No PR or branch merge performed.
+
+## Practicum IPv4 mask selection and saved counts
+
+- Reproduced on local Moodle 5.3.2+ Build 20261215 in Chromium 156.
+  Opening a saved /27 showed /16, /24 and /27. Two advanced rows with
+  counts 3 and 5 both displayed 15 and the default masks instead of
+  [12, 25] and [29]. A subsequent save could overwrite the configuration.
+- D032 switches the shared and repeated mask fields to native searchable
+  multiple selection. Choose entries without Ctrl. Click a selected entry
+  to remove it. One allowed prefix per block fixes that block's mask.
+  Multiple prefixes remain independent random choices without quotas.
+- Added QuickForm regression tests using the actual module edit data
+  and a question engine test for two blocks with the same question type
+  and different mask sets. All three form tests failed on the old code.
+  On PHP 8.4.27, PostgreSQL 17.12, PHPUnit 11.5.56,
+  `php vendor/bin/phpunit --testsuite mod_practicum_testsuite,qtype_ipv4_testsuite,qtype_linuxcmd_testsuite`
+  passed 134 tests with 95,089 assertions on work. All 84 PHP files
+  passed lint. `php tools/check-linuxcmd.php` passed 75,599 assertions,
+  `php tools/check-practicum-lifecycle.php` passed 51 and
+  `python3 -m unittest discover -s tools/tests` passed both tests.
+- Local Playwright check with Boost and Chromium 156.0.8078.79 ran
+  `python3 work/verify-masks.py shared blocks` against a disposable course.
+  Created, saved and reopened a shared /26, /28, /30 set with count 7
+  using prefix search, dotted mask search and the dropdown. Added a second
+  row to a custom activity and verified masks [12, 25] and [29, 30],
+  both row counts and all three types after save and reopen.
+  `python3 work/overlap.py` verified the sticky save bar intercepted a
+  suggestion click at the old stacking level. The scoped style raised the
+  Practicum task and mask lists above the bar and the click succeeded.
+  These scripts are local fixtures. The native regression tests are tracked.
+- No production access, schema changes, migration or deployment. Purge
+  Moodle caches on rollout for strings and styles. The exact original
+  browser and theme were unavailable. Settings already overwritten by a
+  prior save cannot be reconstructed from the current form alone.
+- A separate integration copy with main 7afa272 passed the same three
+  PHPUnit suites with 137 tests and 95,518 assertions. No branch merge.
