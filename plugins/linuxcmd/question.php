@@ -11,6 +11,7 @@ class qtype_linuxcmd_question extends question_graded_automatically {
 
     public function start_attempt(question_attempt_step $step, $variant) {
         $data = \qtype_linuxcmd\exercise::generate($this->tasktype, $this->pathmode);
+        $data['inputformat'] = 2;
         $step->set_qt_var('_linuxcmd', json_encode($data, JSON_THROW_ON_ERROR));
         $this->apply_attempt_state($step);
     }
@@ -21,14 +22,30 @@ class qtype_linuxcmd_question extends question_graded_automatically {
     }
     public function get_expected_data() { return ['answer' => PARAM_RAW_TRIMMED]; }
     public function get_correct_response() { return ['answer' => $this->exercise['answer']]; }
-    public function is_complete_response(array $response) { return trim($response['answer'] ?? '') !== ''; }
+    /** Normalise a copy only. Old attempts retain their original input rules. */
+    private function normalise_answer(string $value): string {
+        if (($this->exercise['inputformat'] ?? 1) === 2) {
+            if (strlen($value) > 4096) {
+                return '';
+            }
+            $value = strtr($value, [
+                "\u{00A0}" => ' ', "\u{202F}" => ' ',
+                "\u{00AD}" => '', "\u{200B}" => '', "\u{2060}" => '', "\u{FEFF}" => '',
+            ]);
+        }
+        return trim($value);
+    }
+    public function is_complete_response(array $response) {
+        return $this->normalise_answer((string)($response['answer'] ?? '')) !== '';
+    }
     public function is_gradable_response(array $response) { return $this->is_complete_response($response); }
     public function get_validation_error(array $response) {
         return $this->is_complete_response($response) ? '' : get_string(($this->exercise['answerkind'] ?? 'command') === 'command' ?
             'enteranswer' : 'permissionanswer', 'qtype_linuxcmd');
     }
     public function grade_response(array $response) {
-        $fraction = \qtype_linuxcmd\exercise::correct((string)($response['answer'] ?? ''), $this->exercise) ? 1.0 : 0.0;
+        $answer = $this->normalise_answer((string)($response['answer'] ?? ''));
+        $fraction = \qtype_linuxcmd\exercise::correct($answer, $this->exercise) ? 1.0 : 0.0;
         return [$fraction, question_state::graded_state_for_fraction($fraction)];
     }
     public function summarise_response(array $response) { return isset($response['answer']) ? trim($response['answer']) : null; }

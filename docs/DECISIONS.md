@@ -164,3 +164,14 @@
   untimed; existing attempts retain their deadline, even after settings changes.
   Save/check remains explicit (no autosave). Regular Moodle cron is required
   for students who close the page. No response data is accepted after expiry.
+
+- D029. New text questions pin inputformat=2 in the first question-engine step.
+  Validation and grading use a copy with non-breaking spaces (U+00A0, U+202F)
+  mapped to spaces and soft hyphen, zero-width space, word joiner and BOM
+  removed. In standalone CIDR answers, spaces and tabs next to the slash are
+  ignored. Preserve significant whitespace, line order, case, spelling and
+  the existing command grammar. Keep the submitted text in Moodle for review.
+  Each qtype handles its own input so either can be installed independently.
+  Missing markers keep the original input rules on resume and regrade. File
+  and permission scenario versions, immutable bank templates and choices
+  stay unchanged because the input version is stored per attempt.

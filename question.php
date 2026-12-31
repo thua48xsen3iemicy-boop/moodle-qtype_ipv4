@@ -33,6 +33,9 @@ class qtype_ipv4_question extends question_graded_automatically {
     public function start_attempt(question_attempt_step $step, $variant) {
         $data = \qtype_ipv4\exercise::generate($this->tasktype, array_map('intval', explode(',', $this->prefixes)));
         $data['mode'] = isset($data['kind']) ? 'text' : $this->answermode;
+        if ($data['mode'] === 'text') {
+            $data['inputformat'] = 2;
+        }
         $step->set_qt_var('_ipv4', json_encode($data, JSON_THROW_ON_ERROR));
         $this->apply_attempt_state($step);
     }
@@ -59,8 +62,7 @@ class qtype_ipv4_question extends question_graded_automatically {
     }
 
     public function is_complete_response(array $response) {
-        $answer = $this->normalise_answer((string)($response['answer'] ?? ''));
-        return $answer !== null && ($this->answermode !== 'choice' || in_array($answer, $this->choices, true));
+        return $this->normalise_answer((string)($response['answer'] ?? '')) !== null;
     }
 
     public function is_gradable_response(array $response) {
@@ -76,21 +78,41 @@ class qtype_ipv4_question extends question_graded_automatically {
     }
 
     public function grade_response(array $response) {
-        if ($this->exerciseparams !== null) {
-            $fraction = \qtype_ipv4\exercise\catalog::correct($this->exerciseparams,
-                    (string)($response['answer'] ?? '')) ? 1.0 : 0.0;
-            return [$fraction, question_state::graded_state_for_fraction($fraction)];
-        }
-        $correct = $this->is_complete_response($response) &&
-                $this->normalise_answer((string)$response['answer']) ===
-                    $this->get_correct_response()['answer'];
+        $answer = $this->normalise_answer((string)($response['answer'] ?? ''));
+        $correct = $answer !== null && ($this->exerciseparams !== null
+            ? \qtype_ipv4\exercise\catalog::correct($this->exerciseparams, $answer)
+            : $answer === $this->get_correct_response()['answer']);
         $fraction = $correct ? 1.0 : 0.0;
         return [$fraction, question_state::graded_state_for_fraction($fraction)];
     }
 
     private function normalise_answer(string $value): ?string {
-        return \qtype_ipv4\exercise::normalise($value, $this->tasktype,
-            \qtype_ipv4\exercise::network_requires_prefix($this->exercise));
+        $cidr = \qtype_ipv4\exercise::network_requires_prefix($this->exercise);
+        if (($this->exercise['inputformat'] ?? 1) === 2) {
+            // Enforce the parser's byte limit before removing any formatting.
+            if ($this->exerciseparams !== null && strlen($value) > 4096) {
+                return null;
+            }
+            $value = strtr($value, [
+                "\u{00A0}" => ' ', "\u{202F}" => ' ',
+                "\u{00AD}" => '', "\u{200B}" => '', "\u{2060}" => '', "\u{FEFF}" => '',
+            ]);
+            if ($cidr || $this->tasktype === 'nextsubnet') {
+                $parts = explode('/', $value, 2);
+                if (count($parts) === 2) {
+                    $value = rtrim($parts[0], " \t") . '/' . ltrim($parts[1], " \t");
+                }
+            }
+        }
+        if ($this->exerciseparams !== null) {
+            // The command parser handles its own trimming and limits, including for legacy attempts.
+            return trim($value) === '' ? null : $value;
+        }
+        $answer = \qtype_ipv4\exercise::normalise($value, $this->tasktype, $cidr);
+        if ($this->answermode === 'choice' && !in_array($answer, $this->choices, true)) {
+            return null;
+        }
+        return $answer;
     }
 
     public function summarise_response(array $response) {

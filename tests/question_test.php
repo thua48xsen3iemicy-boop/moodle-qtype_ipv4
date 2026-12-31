@@ -49,6 +49,44 @@ final class question_test extends \advanced_testcase {
         }
     }
 
+    public function test_pasted_cidr_keeps_significant_digits_and_legacy_rules(): void {
+        foreach (['network', 'nextsubnet'] as $type) {
+            $q = new \qtype_ipv4_question();
+            $q->tasktype = $type;
+            $q->prefixes = '24';
+            $q->start_attempt(new \question_attempt_step(), 1);
+            [$address] = explode('/', $q->get_correct_response()['answer']);
+            $pasted = ['answer' => "\u{FEFF}{$address}\u{00A0}/\t2\u{200B}4\u{202F}"];
+            $this->assertTrue($q->is_complete_response($pasted));
+            $this->assertSame(1.0, $q->grade_response($pasted)[0]);
+            foreach ([$address, "$address / 25", "$address/2 4", "$address/024", "$address//24"] as $bad) {
+                $this->assertSame(0.0, $q->grade_response(['answer' => $bad])[0]);
+            }
+            $legacy = $q->exercise;
+            unset($legacy['inputformat']);
+            $step = new \question_attempt_step();
+            $step->set_qt_var('_ipv4', json_encode($legacy, JSON_THROW_ON_ERROR));
+            $q->apply_attempt_state($step);
+            $this->assertSame(0.0, $q->grade_response($pasted)[0]);
+            $this->assertSame(1.0, $q->grade_response(['answer' => "$address/24"])[0]);
+        }
+    }
+
+    public function test_pasted_commands_keep_line_order_and_reject_extra_tokens(): void {
+        $q = new \qtype_ipv4_question();
+        $q->tasktype = 'diag_fix_prefix';
+        $q->start_attempt(new \question_attempt_step(), 1);
+        $answer = $q->get_correct_response()['answer'];
+        $pasted = str_replace(['ip ', "\n"], ["i\u{00AD}p\u{202F}", "\r\n"], $answer);
+        $this->assertSame(1.0, $q->grade_response(['answer' => $pasted])[0]);
+        $this->assertFalse($q->is_complete_response(['answer' => "\u{200B}\u{00A0}"]));
+        foreach ([$pasted . '; id', str_replace('dev', 'dev extra', $pasted),
+                implode("\n", array_reverse(explode("\r\n", $pasted))),
+                str_repeat("\u{200B}", 1400) . $pasted] as $bad) {
+            $this->assertSame(0.0, $q->grade_response(['answer' => $bad])[0]);
+        }
+    }
+
     public function test_old_attempt_state_remains_readable(): void {
         $step = new \question_attempt_step();
         $step->set_qt_var('_ipv4', json_encode([

@@ -432,6 +432,52 @@ final class lifecycle_test extends \advanced_testcase {
         }
     }
 
+    /** Exercise the submitted form fields, autosave and final marks across both question types. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('attempt_modes')]
+    public function test_pasted_answers_survive_autosave_and_finish(string $mode): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $activity = $generator->create_module('practicum', [
+            'course' => $course->id, 'mode' => $mode, 'selectionmode' => 'once',
+            'selectedgroups' => array_fill_keys(array_keys(local\registry::groups()), 1),
+            'sharedprefix' => [24],
+        ]);
+        $student = $generator->create_user();
+        $generator->enrol_user($student->id, $course->id, 'student');
+        $this->setUser($student);
+        $attempt = local\attempts::start($activity, \context_module::instance($activity->cmid), $student->id);
+        $usage = \question_engine::load_questions_usage_by_activity($attempt->usageid);
+        $responses = [];
+        $textslot = null;
+        foreach ($usage->get_slots() as $slot) {
+            $question = $usage->get_question($slot);
+            $answer = $question->get_correct_response()['answer'];
+            if (($question->answermode ?? 'text') === 'text') {
+                $textslot ??= $slot;
+                $answer = "\u{FEFF}" . str_replace(' ', "\u{00A0}", $answer) . "\u{200B}";
+            }
+            $responses[$slot] = ['answer' => $answer];
+        }
+        local\attempts::process($attempt->id, $usage->prepare_simulated_post_data($responses), false, true);
+        $saved = \question_engine::load_questions_usage_by_activity($attempt->usageid);
+        foreach ($responses as $slot => $response) {
+            $this->assertSame($response['answer'], $saved->get_question_attempt($slot)->get_last_qt_var('answer'));
+        }
+        if ($mode === 'training') {
+            $responses[$textslot]['-submit'] = 1;
+        }
+        $finished = local\attempts::process($attempt->id, $saved->prepare_simulated_post_data($responses), true);
+        $review = \question_engine::load_questions_usage_by_activity($attempt->usageid);
+        foreach ($review->get_slots() as $slot) {
+            $this->assertSame(1.0, $review->get_question_fraction($slot), $review->get_question($slot)->tasktype);
+        }
+        $this->assertEquals(100, $finished->grade);
+        $review->regrade_all_questions();
+        $this->assertEquals(count($responses), $review->get_total_mark());
+    }
+
     public function test_unknown_family_rejected(): void {
         $this->expectException(\invalid_parameter_exception::class);
         local\blueprint::plan([['type'=>'shell_exec','count'=>1,'prefixes'=>[24]]]);

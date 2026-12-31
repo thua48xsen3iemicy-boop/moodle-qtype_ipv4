@@ -670,3 +670,32 @@ Do not overwrite other agents' notes; append decision/result with context and te
   activity, all three mode switches, searchable multi-selection/select-all,
   validation errors, edit/save/reopen and existing activity/attempt preservation.
 - No user-server deployment, push, merge or PR creation performed.
+
+## Pasted text in IPv4 0.5.1 and Linuxcmd 0.3.1
+
+- Branch work from 0def880. Both question types use version 2026123100.
+  D029 covers input handling. New text responses tolerate six common paste
+  artifacts. CIDR text fields allow horizontal space around the slash. Raw
+  Moodle responses survive autosave, and old snapshots keep their original
+  grading. No schema change, question regeneration or automatic regrading.
+- A local probe (`work/runphp work/probe.php`, ignored) accepted 500 exact
+  generated answers per type after restoring each question, 34,000 in total.
+  Before the change all 68 text types rejected a leading NBSP or an inserted
+  zero-width space. Both variants passed for all types after the change.
+- Native Moodle 5.3.2+ Build 20261215, PHP 8.4.27, PostgreSQL 17.12 and
+  PHPUnit 11.5.56. The new test with `--filter test_pasted_answers` failed
+  in both training and exam before the fix. Exact answers passed the same
+  submission flow. After `php public/admin/tool/phpunit/cli/util.php --upgrade`,
+  `php vendor/bin/phpunit --testsuite mod_practicum_testsuite,qtype_ipv4_testsuite,qtype_linuxcmd_testsuite`
+  passed 126 tests and 95,020 assertions, including autosave, raw text after
+  reload, final grade and regrade. PHP lint passed for all 83 source files.
+  `php tools/check-linuxcmd.php` passed 75,583 assertions and
+  `php tools/check-practicum-lifecycle.php` passed 47. Packaging, ZIP integrity
+  and simulated deployment tests passed.
+- No production data, browser clipboard session or deployment was involved.
+  The original incident remains unconfirmed. If available, compare the saved
+  response code points and the question snapshot for that attempt. Upgrade
+  both question types after review. Previously recorded grades stay intact.
+- Compatibility check in a separate copy of main 7afa272 with this patch
+  applied. After upgrading the test module to 2026121200, the same PHPUnit
+  command passed 129 tests and 95,450 assertions. No branch merge performed.
