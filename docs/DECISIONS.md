@@ -175,3 +175,15 @@
   Missing markers keep the original input rules on resume and regrade. File
   and permission scenario versions, immutable bank templates and choices
   stay unchanged because the input version is stored per attempt.
+
+- D030. In Practicum a submitted slot with a sequence check but no answer field
+  retains the last step's answer. An explicit empty string still clears it.
+  Restore the field before native processing, under the attempt lock. Keep
+  Moodle's sequence and deadline checks. During the transport allowance a
+  background autosave cannot preempt the final submission (as in main D027).
+  In both qtypes the review icon uses the recorded graded state so that a
+  teacher's manual correction is reflected without re-evaluating the response.
+- D031. New chmod scenarios record symbolicformat=2. An explicit class can
+  govern several consecutive symbolic actions, evaluated left to right until
+  the comma. Unmarked snapshots preserve one action per clause. No new
+  permission classes, shell support, or template settings.

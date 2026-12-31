@@ -52,6 +52,24 @@ final class permissions_test extends \basic_testcase {
         $this->assertSame(0777, permissions::apply_symbolic('o-t', 01777));
     }
 
+    public function test_symbolic_actions_share_the_class_until_the_next_comma(): void {
+        $d = exercise::generate('chmodsymbolic', 'relative');
+        $d['initial'] = 0644;
+        $d['goal'] = 0544;
+        $path = basename($d['source']);
+        foreach (['u+x-w', 'u=r+x-w', 'u+x,u-w', 'a=r,u+x', 'u=+rx,g=r,o=r'] as $spec) {
+            $this->assertTrue(exercise::correct("chmod $spec $path", $d), $spec);
+        }
+        foreach (['u+x-w+w', 'u+x-w,g+w', 'u+x,-w', 'u+x-w,', 'u+x-wX', 'u+x-w;id', '544'] as $spec) {
+            $this->assertFalse(exercise::correct("chmod $spec $path", $d), $spec);
+        }
+        $this->assertSame(02755, permissions::apply_symbolic('g+s=rx', 0755, true));
+        $this->assertSame(0755, permissions::apply_symbolic('g+s=rx', 0755));
+        unset($d['symbolicformat']);
+        $this->assertFalse(exercise::correct("chmod u+x-w $path", $d));
+        $this->assertTrue(exercise::correct("chmod u+x,u-w $path", $d));
+    }
+
     public function test_ownership_recursion_flags_and_paths_are_enforced(): void {
         foreach (['chown', 'chownboth', 'chownrecursive', 'chgrp', 'chgrprecursive'] as $type) {
             $d = exercise::generate($type, 'relative');

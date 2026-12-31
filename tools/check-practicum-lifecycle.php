@@ -43,7 +43,13 @@ namespace {
             };
         }
     }
+    class policy_question_attempt {
+        public function __construct(private int $slot) {}
+        public function get_qt_field_name($name) { return 'q1:' . $this->slot . '_' . $name; }
+        public function get_control_field_name($name) { return $this->get_qt_field_name(':' . $name); }
+    }
     class policy_usage {
+        public function get_question_attempt($slot) { return new policy_question_attempt($slot); }
         public array $answers = [];
         public int $actions = 0;
         public int $finishes = 0;
@@ -92,6 +98,13 @@ namespace {
         check(question_engine::$usage->finishes === 0);
         check(attempts::process(1, ['correct'], true)->grade > 0);
     }
+    // A background request arriving at zero must not preempt the final browser snapshot.
+    reset_policy(1000);
+    check(attempts::process(1, ['correct', '', ''], false, true)->timefinish === 0);
+    check($GLOBALS['grades'] === 0);
+    $GLOBALS['clock'] = 1001;
+    check(attempts::process(1, ['correct', 'correct', 'correct'], true)->grade == 100);
+    check($GLOBALS['grades'] === 1);
     // Autosaved partial work survives cron, late POSTs and repeated finishing.
     reset_policy(999);
     attempts::process(1, ['correct', '', 'wrong'], false, true);

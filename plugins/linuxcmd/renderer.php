@@ -23,8 +23,10 @@ class qtype_linuxcmd_renderer extends qtype_renderer {
             'autocomplete' => 'off', 'spellcheck' => 'false'];
         if ($options->readonly) { $attrs['readonly'] = 'readonly'; }
         $html .= html_writer::empty_tag('input', $attrs);
-        if ($options->correctness && $question->is_gradable_response(['answer' => $current])) {
-            $html .= $this->feedback_image($question->grade_response(['answer' => $current])[0]);
+        // Match Moodle's recorded state even after a teacher overrides the automatic mark.
+        if ($options->correctness && $qa->get_state()->is_graded()) {
+            $feedback = $qa->get_state()->get_feedback_class();
+            $html .= $this->output->pix_icon('i/grade_' . $feedback, get_string($feedback, 'question'));
         }
         if ($qa->get_state() === question_state::$invalid) {
             $html .= html_writer::div($question->get_validation_error(['answer' => $current]), 'validationerror');

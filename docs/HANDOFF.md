@@ -699,3 +699,40 @@ Do not overwrite other agents' notes; append decision/result with context and te
 - Compatibility check in a separate copy of main 7afa272 with this patch
   applied. After upgrading the test module to 2026121200, the same PHPUnit
   command passed 129 tests and 95,450 assertions. No branch merge performed.
+
+## Follow-up on saved answers and review feedback
+
+- Reproduced a visible correct answer with no credit on Moodle 5.3.2+ in
+  training and exam. A partial POST included the slot sequence but omitted
+  the answer. Moodle kept an empty step for grading while get_last_qt_var()
+  still returned an older answer. The same submission could discard an
+  autosave. Practicum now supplies the last step's answer when omitted, before
+  passing the form to Moodle. Explicit empty input still clears a response.
+  Native sequence checks, access control, transaction and deadlines remain.
+- Included main's D027 deadline guard and its regression checks in work.
+  A queued background save arriving at zero must leave the final form time
+  to arrive. No other changes from main were imported into this branch.
+- qtype_ipv4 0.5.2 and qtype_linuxcmd 0.3.2 (both 2026123101) use Moodle's
+  stored graded state for review icons. Confirmed an incorrect icon after
+  manual full credit before this fix. New chmod scenarios support multiple
+  symbolic actions for the same class. Older snapshots retain their grammar.
+  See D030 and D031. No module schema or installation metadata changed.
+- Local Moodle 5.3.2+ Build 20261215, PHP 8.4.27, PostgreSQL 17.12,
+  PHPUnit 11.5.56. Ran the test upgrade with
+  `php public/admin/tool/phpunit/cli/util.php --upgrade`, followed by
+  `php vendor/bin/phpunit --testsuite mod_practicum_testsuite,qtype_ipv4_testsuite,qtype_linuxcmd_testsuite`.
+  Work passed 130 tests with 95,059 assertions. The partial submission
+  scenarios use Moodle's simulated POST fields with real DB persistence.
+  `python3 tools/check-practicum-timer.py` passed eight Chromium fixture
+  scenarios. `python3 work/verify-actions.py` compared 320 trusted fixture
+  cases with GNU chmod 9.7. All matched. `php tools/check-linuxcmd.php`
+  passed 75,599 assertions and `php tools/check-practicum-lifecycle.php`
+  passed 51. All 83 tracked PHP files passed lint. Packaging and simulated
+  deployment tests passed with `python3 -m unittest discover -s tools/tests`.
+- The original student submission and web server logs were unavailable.
+  An incomplete request was simulated, its origin in the live system remains
+  unknown. No live deployment, user data changes or retrospective grade updates.
+  Check the stored steps and sequence for the affected slot if available.
+- A separate integration copy with main 7afa272 passed the same three-suite
+  command after upgrading the test database, 133 tests / 95,488 assertions.
+  All three release ZIPs passed unzip -tq. No PR or branch merge performed.

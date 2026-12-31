@@ -57,6 +57,9 @@ final class permissions {
         }
         if (in_array($type, ['suid', 'nosuid', 'sgid', 'sticky', 'nosticky'], true)) { $d['command'] = 'chmod'; }
         if (in_array($type, ['chownrecursive', 'chgrprecursive'], true)) { $d['flags'] = ['R']; }
+        if ($d['command'] === 'chmod') {
+            $d['symbolicformat'] = 2;
+        }
         $d['goal'] = $goal;
         $d['octal'] = sprintf('%04o', $goal);
         $d['letters'] = self::letters($goal);
@@ -94,27 +97,40 @@ final class permissions {
     }
 
     /** Explicit classes only: no umask-dependent omitted who, X, copies or shell syntax. */
-    public static function apply_symbolic(string $spec, int $mode, bool $directory = false): ?int {
+    public static function apply_symbolic(string $spec, int $mode, bool $directory = false, bool $combined = true): ?int {
         foreach (explode(',', $spec) as $clause) {
-            if (!preg_match('/^([ugoa]+)([+=-])([rwxst]*)$/D', $clause, $m)) { return null; }
-            $who = str_contains($m[1], 'a') ? 'ugo' : $m[1];
-            $bits = 0; $mask = 0;
-            foreach (['u' => [6, 04000], 'g' => [3, 02000], 'o' => [0, 01000]] as $class => [$shift, $special]) {
-                if (!str_contains($who, $class)) { continue; }
-                $mask |= 7 << $shift;
-                // GNU chmod preserves directory SUID/SGID on = unless s is explicit.
-                if (!$directory || $class === 'o' || $m[2] !== '=' || str_contains($m[3], 's')) {
-                    $mask |= $special;
-                }
-                foreach ([4 => 'r', 2 => 'w', 1 => 'x'] as $bit => $letter) {
-                    if (str_contains($m[3], $letter)) { $bits |= $bit << $shift; }
-                }
-                if (($class !== 'o' && str_contains($m[3], 's')) ||
-                        ($class === 'o' && str_contains($m[3], 't'))) { $bits |= $special; }
+            if (!preg_match('/^([ugoa]+)([+=-][rwxst+=-]*)$/D', $clause, $m)) {
+                return null;
             }
-            $mode = match ($m[2]) { '+' => $mode | $bits, '-' => $mode & ~$bits, '=' => ($mode & ~$mask) | $bits };
+            $who = str_contains($m[1], 'a') ? 'ugo' : $m[1];
+            // GNU chmod applies u+x-w left to right, with the same class for each action.
+            $actions = preg_split('/(?=[+=-])/', $m[2], -1, PREG_SPLIT_NO_EMPTY);
+            if (!$combined && count($actions) > 1) {
+                return null;
+            }
+            foreach ($actions as $action) {
+                $mode = self::apply_action($mode, $directory, $who, $action[0], substr($action, 1));
+            }
         }
         return $mode;
+    }
+
+    private static function apply_action(int $mode, bool $directory, string $who, string $operator, string $rights): int {
+        $bits = 0; $mask = 0;
+        foreach (['u' => [6, 04000], 'g' => [3, 02000], 'o' => [0, 01000]] as $class => [$shift, $special]) {
+            if (!str_contains($who, $class)) { continue; }
+            $mask |= 7 << $shift;
+            // GNU chmod preserves directory SUID/SGID on = unless s is explicit.
+            if (!$directory || $class === 'o' || $operator !== '=' || str_contains($rights, 's')) {
+                $mask |= $special;
+            }
+            foreach ([4 => 'r', 2 => 'w', 1 => 'x'] as $bit => $letter) {
+                if (str_contains($rights, $letter)) { $bits |= $bit << $shift; }
+            }
+            if (($class !== 'o' && str_contains($rights, 's')) ||
+                    ($class === 'o' && str_contains($rights, 't'))) { $bits |= $special; }
+        }
+        return match ($operator) { '+' => $mode | $bits, '-' => $mode & ~$bits, '=' => ($mode & ~$mask) | $bits };
     }
 
     public static function correct(string $answer, array $d): bool {
@@ -149,7 +165,8 @@ final class permissions {
         if (($d['type'] === 'chmodnumeric' && !$numeric) || ($d['type'] === 'chmodsymbolic' && $numeric)) { return false; }
         // Numeric exercises use regular files; special-bit directory tasks preserve bits by explicit symbolic clauses.
         if ($numeric && in_array($d['source'], $d['dirs'], true)) { return false; }
-        $result = $numeric ? octdec($spec) : self::apply_symbolic($spec, $d['initial'], in_array($d['source'], $d['dirs'], true));
+        $result = $numeric ? octdec($spec) : self::apply_symbolic($spec, $d['initial'],
+            in_array($d['source'], $d['dirs'], true), ($d['symbolicformat'] ?? 1) === 2);
         return $result !== null && $result === $d['goal'];
     }
 

@@ -63,6 +63,18 @@ final class attempts {
             try {
                 $usage = \question_engine::load_questions_usage_by_activity($attempt->usageid);
                 if ($post !== null && !$closed) {
+                    // Moodle discards an autosaved step before processing a normal action. If only
+                    // the sequence field arrived, keep the stored answer. An explicit '' still clears it.
+                    foreach ($usage->get_slots() as $slot) {
+                        $qa = $usage->get_question_attempt($slot);
+                        $field = $qa->get_qt_field_name('answer');
+                        if (!array_key_exists($field, $post) && isset($post[$qa->get_control_field_name('sequencecheck')])) {
+                            $saved = $qa->get_last_step()->get_qt_data()['answer'] ?? null;
+                            if ($saved !== null) {
+                                $post[$field] = $saved;
+                            }
+                        }
+                    }
                     if ($autosave) {
                         // Native autosaves preserve sequence checks if a save acknowledgement is lost.
                         $usage->process_all_autosaves($received, $post);
@@ -71,7 +83,8 @@ final class attempts {
                     }
                 }
                 // GET/cron must not race the browser's final POST at the deadline.
-                if ($finish || $closed || ($expired && $post !== null)) {
+                // A background save may arrive at zero while the browser queues its final snapshot.
+                if ($finish || $closed || ($expired && $post !== null && !$autosave)) {
                     $usage->finish_all_questions();
                     $attempt->timefinish = time();
                     $attempt->grade = 100 * $usage->get_total_mark() / count($usage->get_slots());

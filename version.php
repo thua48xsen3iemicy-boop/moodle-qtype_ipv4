@@ -9,8 +9,8 @@
  */
 defined('MOODLE_INTERNAL') || die();
 $plugin->component = 'qtype_ipv4';
-$plugin->version = 2026123100;
+$plugin->version = 2026123101;
 $plugin->requires = 2026100500;
 $plugin->maturity = MATURITY_BETA;
-$plugin->release = '0.5.1';
+$plugin->release = '0.5.2';
 $plugin->supported = [503, 503];

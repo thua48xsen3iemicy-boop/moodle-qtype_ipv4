@@ -299,6 +299,10 @@ final class lifecycle_test extends \advanced_testcase {
         local\attempts::process($attempt->id, $post, false, true);
         local\attempts::process($attempt->id, $post, false, true);
         $DB->set_field('practicum_attempts', 'deadline', time() - 1, ['id' => $attempt->id]);
+        // A stale background save must leave the final snapshot a chance to replace it.
+        $partial = $post;
+        $partial[$qa->get_qt_field_name('answer')] = '';
+        $this->assertEquals(0, local\attempts::process($attempt->id, $partial, false, true)->timefinish);
         // A concurrent page load or cron tick must leave time for the final form to arrive.
         $this->assertEquals(0, local\attempts::process($attempt->id)->timefinish);
         $finished = local\attempts::process($attempt->id, $post);
@@ -476,6 +480,66 @@ final class lifecycle_test extends \advanced_testcase {
         $this->assertEquals(100, $finished->grade);
         $review->regrade_all_questions();
         $this->assertEquals(count($responses), $review->get_total_mark());
+    }
+
+    /** A missing field is different from a learner explicitly clearing their answer. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('attempt_modes')]
+    public function test_partial_form_keeps_saved_answers_and_respects_an_explicit_clear(string $mode): void {
+        [$activity, $student, $context] = $this->setup_activity($mode);
+        $attempt = local\attempts::start($activity, $context, $student->id);
+        $usage = \question_engine::load_questions_usage_by_activity($attempt->usageid);
+        [$manual, $automatic, $cleared] = $usage->get_slots();
+        $answers = [];
+        foreach ($usage->get_slots() as $slot) {
+            $answers[$slot] = $usage->get_question($slot)->get_correct_response();
+        }
+        $first = $usage->prepare_simulated_post_data([$manual => $answers[$manual], $cleared => $answers[$cleared]]);
+        local\attempts::process($attempt->id, $first);
+        $usage = \question_engine::load_questions_usage_by_activity($attempt->usageid);
+        local\attempts::process($attempt->id, $usage->prepare_simulated_post_data($answers), false, true);
+
+        // The sequence fields arrived for all slots. Only the third answer field actually arrived.
+        $partial = $usage->prepare_simulated_post_data([$manual => [], $automatic => [], $cleared => ['answer' => '']]);
+        local\attempts::process($attempt->id, $partial, false, true);
+        $result = local\attempts::process($attempt->id, $partial, true);
+        $review = \question_engine::load_questions_usage_by_activity($attempt->usageid);
+        foreach ([$manual, $automatic] as $slot) {
+            $this->assertSame($answers[$slot]['answer'], $review->get_question_attempt($slot)->get_last_qt_var('answer'));
+            $this->assertSame(1.0, $review->get_question_fraction($slot));
+        }
+        $this->assertTrue($review->get_question_state($cleared)->is_gave_up());
+        $this->assertSame('', $review->get_question_attempt($cleared)->get_last_qt_var('answer'));
+        $this->assertEqualsWithDelta(200 / 3, $result->grade, 0.00001);
+    }
+
+    /** Feedback must reflect Moodle's grade, including a teacher's correction. */
+    public function test_review_icon_follows_the_recorded_grade(): void {
+        global $PAGE, $OUTPUT;
+        [, , $context] = $this->setup_activity();
+        $this->setAdminUser();
+        $usage = \question_engine::make_questions_usage_by_activity('core_question', $context);
+        $usage->set_preferred_behaviour('deferredfeedback');
+        $usage->add_question(local\registry::get('ipv4_network')->create_question(['prefixes' => [24]], $context->id));
+        $usage->add_question(local\registry::get('linux_copyfile')->create_question(['pathmode' => 'relative'], $context->id));
+        $usage->start_all_questions();
+        foreach ($usage->get_slots() as $slot) {
+            $usage->process_action($slot, ['answer' => '255.255.255.255/24']);
+        }
+        $usage->finish_all_questions();
+        $options = new \question_display_options();
+        $options->readonly = true;
+        $options->correctness = \question_display_options::VISIBLE;
+        foreach ($usage->get_slots() as $slot) {
+            $qa = $usage->get_question_attempt($slot);
+            $renderer = $qa->get_question()->get_renderer($PAGE);
+            $this->assertSame(0.0, $qa->get_fraction());
+            $html = $renderer->formulation_and_controls($qa, $options);
+            $this->assertStringContainsString($OUTPUT->pix_icon('i/grade_incorrect', get_string('incorrect', 'question')), $html);
+            $usage->manual_grade($slot, 'Accepted after review', '1', FORMAT_PLAIN);
+            $this->assertEquals(1, $qa->get_fraction());
+            $html = $renderer->formulation_and_controls($qa, $options);
+            $this->assertStringContainsString($OUTPUT->pix_icon('i/grade_correct', get_string('correct', 'question')), $html);
+        }
     }
 
     public function test_unknown_family_rejected(): void {
